@@ -56,7 +56,7 @@ def render_document(name):
   <title>{title} · Brownyx CEL</title>
   <meta name="robots" content="noindex, follow">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=79dce62">
   <link rel="alternate" type="text/markdown" href="{name}.md" title="Markdown source">
   <script defer src="navigation.js"></script>
 </head>
