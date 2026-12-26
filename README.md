@@ -79,6 +79,8 @@ The canonical repository is [herearemytraces/cognitive-expansion-layer](https://
 
 ## Publication checks
 
+The eight documents in the site directory have static HTML reading editions. Edit the Markdown sources, then run `python scripts/build-readers.py` with Python 3 and `markdown-it-py==4.2.0`. Run `python scripts/build-readers.py --check` to verify the generated pages. Commit the HTML alongside its source. GitHub Pages serves the files directly. The original Markdown URLs remain available to readers and discovery tools.
+
 Run `node --test scripts/check-publication.mjs` before publishing. The checks cover local links, the documentation catalog, browser search, the repository manifest, and the optional Markdown worker. They do not certify a deployed runtime or cognitive benefit. Validate `CITATION.cff` against the official CFF 1.2.0 schema when changing citation metadata.
 
 ## Disclaimer

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +38,11 @@ async function assertLocalTarget(href, baseFile) {
   const info = await stat(target).catch(() => null);
   assert.ok(info, `Missing target ${href} in ${path.relative(root, baseFile)}`);
   if (info.isDirectory()) await stat(path.join(target, 'index.html'));
+  const fragment = href.split('#')[1];
+  if (fragment && target.endsWith('.html')) {
+    const document = await readFile(target, 'utf8');
+    assert.ok(document.includes(`id="${decodeURIComponent(fragment)}"`), `Missing section ${href}`);
+  }
 }
 
 const html = await read('docs/index.html');
@@ -139,7 +145,40 @@ test('canonical repository identity is consistent across the publication', async
 test('repository manifest includes every publication file and no absent files', async () => {
   const declared = [...(await read('MANIFEST.md')).matchAll(/^- `([^`]+)`/gm)].map((match) => match[1]).sort();
   const actual = (await filesIn(root)).map((file) => path.relative(root, file).split(path.sep).join('/'));
-  assert.deepEqual(declared, actual.sort());
+  // Exclude only ignored, untracked tool state. Keep every file under docs in scope.
+  const checkout = await stat(path.join(root, '.git')).catch(() => null);
+  const localTools = checkout ? new Set(execFileSync('git', [
+    'ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', '.github/modernize/.runtime/',
+  ], { cwd: root, encoding: 'utf8' }).split('\0')) : new Set();
+  assert.deepEqual(declared, actual.filter((file) => !localTools.has(file)).sort());
+});
+
+test('reading editions link every catalog entry to sections and the original Markdown', async () => {
+  const docs = await tools.get('list_cel_docs').execute({});
+  for (const doc of docs) {
+    const source = path.basename(new URL(doc.url).pathname);
+    const edition = source.replace(/\.md$/, '.html');
+    assert.ok(html.includes(`href="${edition}"`), `Missing reader link for ${source}`);
+    const reader = await read(`docs/${edition}`);
+    assert.ok(reader.includes(`href="${source}" aria-label="Markdown source"`));
+    assert.ok(reader.includes('href="index.html#docs"'));
+    assert.ok(reader.includes('content="noindex, follow"'));
+    const contents = reader.match(/<nav aria-label="Table of contents">([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    const sections = [...reader.matchAll(/<h2 id="([^"]+)"/g)].map((match) => match[1]);
+    assert.ok(sections.length && new Set(sections).size === sections.length);
+    assert.deepEqual([...contents.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]), sections);
+  }
+});
+
+test('the homepage keeps its anchor routes and presents a qualified research example', () => {
+  for (const anchor of ['concept', 'rule', 'ladder', 'status', 'docs', 'purpose']) {
+    assert.ok(html.includes(`id="${anchor}"`));
+  }
+  assert.match(html, /Illustrative example/);
+  assert.match(html, /Untested\.<\/strong> Observations required\./);
+  assert.match(html, /Optional strategies/);
+  assert.match(html, /href="cel-specification.html">Technical Specification/);
+  assert.doesNotMatch(html, /<h1[^>]*>[^<]*<a\b/);
 });
 
 test('browser documentation tools register and all listed documents exist', async () => {
